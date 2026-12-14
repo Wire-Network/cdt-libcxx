@@ -26,10 +26,12 @@ protected:
 };
 
 /// Whether value-initializing elements of type _Tp through _Allocator is the same as setting their bytes to zero. A
-/// vector then fills them with one memset instead of constructing them one at a time.
+/// vector then fills them with one memset instead of constructing them one at a time. Not for a const element, which the
+/// allocator points to with a const pointer.
 template <class _Tp, class _Allocator>
 struct __zero_fill_with_memset
-    : integral_constant<bool, is_arithmetic<_Tp>::value && is_same<_Allocator, allocator<_Tp> >::value> {};
+    : integral_constant<bool, is_arithmetic<_Tp>::value && !is_const<_Tp>::value &&
+                              is_same<_Allocator, allocator<_Tp> >::value> {};
 
 template <class _Tp, class _Allocator = allocator<_Tp> >
 struct __split_buffer
@@ -118,7 +120,11 @@ public:
     _LIBCPP_INLINE_VISIBILITY void pop_front() {__destruct_at_begin(__begin_+1);}
     _LIBCPP_INLINE_VISIBILITY void pop_back() {__destruct_at_end(__end_-1);}
 
-    void __construct_at_end(size_type __n);
+    _LIBCPP_INLINE_VISIBILITY
+    void __construct_at_end(size_type __n)
+        {__value_construct_at_end(__n, __zero_fill_with_memset<_Tp, __alloc_rr>());}
+    void __value_construct_at_end(size_type __n, false_type);
+    void __value_construct_at_end(size_type __n, true_type);
     void __construct_at_end(size_type __n, const_reference __x);
     template <class _InputIter>
         typename enable_if
@@ -202,14 +208,8 @@ __split_buffer<_Tp, _Allocator>::__invariants() const
 //  Postcondition:  size() == size() + __n
 template <class _Tp, class _Allocator>
 void
-__split_buffer<_Tp, _Allocator>::__construct_at_end(size_type __n)
+__split_buffer<_Tp, _Allocator>::__value_construct_at_end(size_type __n, false_type)
 {
-    if (__zero_fill_with_memset<_Tp, __alloc_rr>::value)
-    {
-        _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
-        this->__end_ += __n;
-        return;
-    }
     __alloc_rr& __a = this->__alloc();
     do
     {
@@ -217,6 +217,15 @@ __split_buffer<_Tp, _Allocator>::__construct_at_end(size_type __n)
         ++this->__end_;
         --__n;
     } while (__n > 0);
+}
+
+template <class _Tp, class _Allocator>
+inline _LIBCPP_INLINE_VISIBILITY
+void
+__split_buffer<_Tp, _Allocator>::__value_construct_at_end(size_type __n, true_type)
+{
+    _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
+    this->__end_ += __n;
 }
 
 //  Copy constructs __n objects starting at __end_ from __x

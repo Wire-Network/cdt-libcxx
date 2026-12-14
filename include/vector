@@ -802,7 +802,11 @@ private:
     void __vallocate(size_type __n);
     void __vdeallocate() _NOEXCEPT;
     _LIBCPP_INLINE_VISIBILITY size_type __recommend(size_type __new_size) const;
-    void __construct_at_end(size_type __n);
+    _LIBCPP_INLINE_VISIBILITY
+    void __construct_at_end(size_type __n)
+        {__value_construct_at_end(__n, __zero_fill_with_memset<_Tp, _Allocator>());}
+    void __value_construct_at_end(size_type __n, false_type);
+    void __value_construct_at_end(size_type __n, true_type);
     _LIBCPP_INLINE_VISIBILITY
     void __construct_at_end(size_type __n, const_reference __x);
     template <class _ForwardIterator>
@@ -1025,16 +1029,8 @@ vector<_Tp, _Allocator>::__recommend(size_type __new_size) const
 //  Postcondition:  size() == size() + __n
 template <class _Tp, class _Allocator>
 void
-vector<_Tp, _Allocator>::__construct_at_end(size_type __n)
+vector<_Tp, _Allocator>::__value_construct_at_end(size_type __n, false_type)
 {
-    if (__zero_fill_with_memset<_Tp, _Allocator>::value)
-    {
-        __RAII_IncreaseAnnotator __annotator(*this, __n);
-        _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
-        this->__end_ += __n;
-        __annotator.__done();
-        return;
-    }
     allocator_type& __a = this->__alloc();
     do
     {
@@ -1044,6 +1040,17 @@ vector<_Tp, _Allocator>::__construct_at_end(size_type __n)
         --__n;
         __annotator.__done();
     } while (__n > 0);
+}
+
+template <class _Tp, class _Allocator>
+inline _LIBCPP_INLINE_VISIBILITY
+void
+vector<_Tp, _Allocator>::__value_construct_at_end(size_type __n, true_type)
+{
+    __RAII_IncreaseAnnotator __annotator(*this, __n);
+    _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
+    this->__end_ += __n;
+    __annotator.__done();
 }
 
 //  Copy constructs __n objects starting at __end_ from __x
