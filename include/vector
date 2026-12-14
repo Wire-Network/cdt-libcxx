@@ -1027,6 +1027,14 @@ template <class _Tp, class _Allocator>
 void
 vector<_Tp, _Allocator>::__construct_at_end(size_type __n)
 {
+    if (__zero_fill_with_memset<_Tp, _Allocator>::value)
+    {
+        __RAII_IncreaseAnnotator __annotator(*this, __n);
+        _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
+        this->__end_ += __n;
+        __annotator.__done();
+        return;
+    }
     allocator_type& __a = this->__alloc();
     do
     {

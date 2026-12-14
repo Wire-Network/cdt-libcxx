@@ -5,6 +5,7 @@
 #include <__config>
 #include <type_traits>
 #include <algorithm>
+#include <cstring>
 
 #if !defined(_LIBCPP_HAS_NO_PRAGMA_SYSTEM_HEADER)
 #pragma GCC system_header
@@ -23,6 +24,12 @@ protected:
     void __throw_length_error() const;
     void __throw_out_of_range() const;
 };
+
+/// Whether value-initializing elements of type _Tp through _Allocator is the same as setting their bytes to zero. A
+/// vector then fills them with one memset instead of constructing them one at a time.
+template <class _Tp, class _Allocator>
+struct __zero_fill_with_memset
+    : integral_constant<bool, is_arithmetic<_Tp>::value && is_same<_Allocator, allocator<_Tp> >::value> {};
 
 template <class _Tp, class _Allocator = allocator<_Tp> >
 struct __split_buffer
@@ -197,6 +204,12 @@ template <class _Tp, class _Allocator>
 void
 __split_buffer<_Tp, _Allocator>::__construct_at_end(size_type __n)
 {
+    if (__zero_fill_with_memset<_Tp, __alloc_rr>::value)
+    {
+        _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
+        this->__end_ += __n;
+        return;
+    }
     __alloc_rr& __a = this->__alloc();
     do
     {
