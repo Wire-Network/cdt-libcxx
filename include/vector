@@ -802,7 +802,7 @@ private:
     void __vallocate(size_type __n);
     void __vdeallocate() _NOEXCEPT;
     _LIBCPP_INLINE_VISIBILITY size_type __recommend(size_type __new_size) const;
-    _LIBCPP_INLINE_VISIBILITY
+    _LIBCPP_INLINE_VISIBILITY _LIBCPP_ALWAYS_INLINE
     void __construct_at_end(size_type __n)
         {__value_construct_at_end(__n, __zero_fill_with_memset<_Tp, _Allocator>());}
     void __value_construct_at_end(size_type __n, false_type);
@@ -1043,10 +1043,15 @@ vector<_Tp, _Allocator>::__value_construct_at_end(size_type __n, false_type)
 }
 
 template <class _Tp, class _Allocator>
-inline _LIBCPP_INLINE_VISIBILITY
+inline _LIBCPP_INLINE_VISIBILITY _LIBCPP_ALWAYS_INLINE
 void
 vector<_Tp, _Allocator>::__value_construct_at_end(size_type __n, true_type)
 {
+    if (__n < __zero_fill_memset_min_count)
+    {
+        __value_construct_at_end(__n, false_type());
+        return;
+    }
     __RAII_IncreaseAnnotator __annotator(*this, __n);
     _VSTD::memset(_VSTD::__to_raw_pointer(this->__end_), 0, __n * sizeof(_Tp));
     this->__end_ += __n;
